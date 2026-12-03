@@ -484,9 +484,9 @@
 
   function wantsTimesheet(text) {
     const t = String(text).toLowerCase();
+    // Any mention of a timesheet opens it, typos and questions included.
+    if (/\btim(e)?[\s\-]?she+ts?\b|timesheet/.test(t)) return true;
     if (/^\s*(what|which|how many|how much|how do|how does|why|when|where|who|am i|are|is|does|do i|can i|could i)\b/.test(t)) return false;
-    if (/^\s*time\s?sheet\s*$/.test(t)) return true;
-    if (/time\s?sheet/.test(t)) return true;
     if (/\bhours\b/.test(t) && /\b(log|submit|fill|enter|send|add|record|open)\b/.test(t)) return true;
     return false;
   }
