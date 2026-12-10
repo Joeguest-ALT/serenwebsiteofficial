@@ -347,10 +347,11 @@
   </symbol>
 </svg>
 
-<script src="assets/mileage-form.js?v=13" defer></script>
-<script src="assets/gift-form.js?v=13" defer></script>
-<script src="assets/expense-form.js?v=13" defer></script>
-<script src="assets/timesheet-form.js?v=13" defer></script>
+<script src="assets/mileage-form.js?v=14" defer></script>
+<script src="assets/gift-form.js?v=14" defer></script>
+<script src="assets/expense-form.js?v=14" defer></script>
+<script src="assets/timesheet-form.js?v=14" defer></script>
+<script src="assets/policies.js?v=14" defer></script>
 <script>
 (function(){
   "use strict";
@@ -376,7 +377,8 @@
     "Claim extra mileage",
     "Declare a gift or offer",
     "My expense claim",
-    "My timesheet"
+    "My timesheet",
+    "Policies"
   ];
 
   var $ = function(id){ return document.getElementById(id); };
@@ -526,6 +528,11 @@
           openTimesheetForm();
           return;
         }
+        if (q === "Policies"){
+          me("Show me the policies");
+          openPolicies();
+          return;
+        }
         ask(q);
       });
       wrap.appendChild(b);
@@ -554,8 +561,8 @@
     $("hdrSub").textContent = name ? "Signed in as " + name : "Signed in";
     $("log").innerHTML = "";
     bot(name
-      ? "Hi " + name + ". Ask me anything about pay, policies, HR or wellbeing. For anything about your rota, visits or timesheets, use Birdie. For anything urgent or about a client, speak to your team leader."
-      : "Ask me anything about pay, policies, HR or wellbeing. For anything about your rota, visits or timesheets, use Birdie. For anything urgent or about a client, speak to your team leader.");
+      ? "Hi " + name + ". Ask me anything about pay, policies, HR or wellbeing. For your rota and visits, use Birdie. For anything urgent or about a client, speak to your team leader."
+      : "Ask me anything about pay, policies, HR or wellbeing. For your rota and visits, use Birdie. For anything urgent or about a client, speak to your team leader.");
     showChips();
     checkExpenseReminder();
     checkMileageReminder();
@@ -608,6 +615,11 @@
     if (wantsTimesheetForm(question)){
       me(question);
       openTimesheetForm();
+      return;
+    }
+    if (window.SerenPolicies && window.SerenPolicies.wants(question)){
+      me(question);
+      openPolicies();
       return;
     }
     if (wantsExpenseForm(question)){
@@ -734,6 +746,18 @@
   }
   function wantsExpenseForm(t){
     return !!(window.SerenExpense && window.SerenExpense.wants(t));
+  }
+
+  /* ── Policy library (assets/policies.js) ─────────────────── */
+  function openPolicies(){
+    if (!window.SerenPolicies) return;
+    window.SerenPolicies.open({
+      mount: $("log"),
+      getToken: token,
+      call: call,
+      scroll: scroll,
+      onExpired: function(){ clearSession(); showSignin("Your session has ended. Sign in again."); }
+    });
   }
 
   /* ── Timesheet (assets/timesheet-form.js) ────────────────── */
