@@ -257,31 +257,85 @@
       align-items:center;
       justify-content:center;
       padding:32px 16px;
+      background:
+        radial-gradient(circle at 50% 110%, rgba(251,189,30,.16), rgba(251,189,30,0) 46%),
+        linear-gradient(170deg,#0A2347 0%,#0E2C53 50%,#123A6B 100%);
+      min-height:100vh;
     }
     .app{
-      max-width:440px;
+      max-width:560px;
       width:100%;
       height:auto;
       max-height:calc(100vh - 64px);
       max-height:calc(100dvh - 64px);
       margin:0;
-      border-radius:20px;
+      border-radius:22px;
       overflow:hidden;
-      box-shadow:0 20px 56px rgba(0,0,0,.34);
+      box-shadow:0 30px 80px rgba(3,12,30,.5);
     }
     .signin{
       max-width:none;
-      padding:36px 36px 40px;
+      padding:40px 48px 44px;
     }
     .signin-mark{width:44px;height:44px;margin-bottom:16px;}
     .signin .lede{margin-bottom:24px;}
     .signin-foot{margin-top:20px;}
-    /* Chat needs room to breathe; sign-in does not. */
-    .log:not([hidden]){min-height:440px;}
+    .log:not([hidden]){min-height:520px;}
+    .log{padding:24px 24px 8px;}
+    .msg{max-width:80%;}
+    .chips{padding:6px 24px 4px;display:grid;grid-template-columns:1fr 1fr;}
+    .chips-lbl{grid-column:1 / -1;}
+    .composer{padding:12px 20px 14px;}
+  }
+
+  /* ── Desktop: brand panel beside the chat ────────────── */
+  .side{display:none;}
+  @media (min-width: 1060px){
+    body{gap:56px;padding:40px 48px;}
+    .side{
+      display:flex;flex-direction:column;justify-content:center;
+      width:420px;flex:0 0 auto;color:#fff;
+      position:relative;min-height:560px;
+    }
+    .side-brand{display:flex;align-items:center;gap:14px;margin-bottom:44px;}
+    .side-brand .ic{width:46px;height:46px;}
+    .side-brand .wm{height:38px;}
+    .side h2{font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-0.02em;margin:0 0 14px;}
+    .side .side-lede{font-size:17px;line-height:1.55;color:#C9D6E8;margin:0 0 34px;}
+    .side ul{list-style:none;padding:0;margin:0 0 36px;display:flex;flex-direction:column;gap:14px;}
+    .side li{display:flex;align-items:center;gap:14px;font-size:16px;font-weight:500;}
+    .side li svg{width:38px;height:38px;flex:0 0 auto;padding:8px;border-radius:12px;background:rgba(255,255,255,.08);color:var(--gold);}
+    .side-foot{font-size:14px;line-height:1.55;color:#9FB2CC;margin:0;}
+    .side-foot b{color:#fff;font-weight:500;}
+    .side-sun{
+      position:absolute;left:-260px;top:50%;width:900px;height:900px;transform:translateY(-50%);
+      pointer-events:none;z-index:-1;opacity:.08;
+      background:repeating-conic-gradient(from 0deg,rgba(251,189,30,1) 0deg 2deg,transparent 2deg 9deg);
+      -webkit-mask:radial-gradient(circle,transparent 160px,#000 180px,transparent 440px);
+      mask:radial-gradient(circle,transparent 160px,#000 180px,transparent 440px);
+    }
+    .app{max-width:600px;max-height:calc(100vh - 80px);}
+    .log:not([hidden]){min-height:560px;}
   }
 </style>
 </head>
 <body>
+
+<aside class="side" aria-hidden="true">
+  <div class="side-sun"></div>
+  <div class="side-brand">
+    <img class="ic" src="assets/seren-icon-yellow.png" alt="">
+    <img class="wm" src="assets/seren-wordmark.png" alt="Seren">
+  </div>
+  <h2>Seren Assistant</h2>
+  <p class="side-lede">Answers for Seren staff on pay, policies, HR and wellbeing. Any time, on any device.</p>
+  <ul>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg>Ask a question, get a plain answer</li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l4 4v14H5V3h4z"/><path d="M9 13h6M9 17h6"/></svg>Log mileage, expenses and timesheets</li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16l-8-4-8 4V5z"/></svg>Read Seren's policies</li>
+  </ul>
+  <p class="side-foot">For your rota and visits, use <b>Birdie</b>. For anything urgent or about a client, speak to your <b>team leader</b>.</p>
+</aside>
 
 <div class="app">
 
