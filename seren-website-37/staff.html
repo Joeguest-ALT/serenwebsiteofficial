@@ -211,6 +211,15 @@
   .err{color:var(--error);font-size:14px;font-weight:500;margin-top:12px;min-height:20px;text-align:center;}
   .signin-foot{text-align:center;font-size:13px;color:var(--muted);margin-top:24px;line-height:1.5;}
   .signin-foot a{color:var(--navy-soft);}
+  .btn-link{display:block;width:100%;min-height:44px;margin-top:10px;background:none;border:none;
+    font-family:inherit;font-size:14.5px;font-weight:500;color:var(--navy-soft);
+    text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+  .btn-link:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:8px;}
+  .btn-pk{display:flex;align-items:center;justify-content:center;gap:10px;}
+  .btn-pk svg{width:22px;height:22px;flex:0 0 auto;}
+  .pk-hint{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0;}
+  .pk-nudge{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 8px;}
+  .pk-nudge .chip{width:auto;flex:0 0 auto;}
 
   /* ── Install hint ───────────────────────────────────── */
   .install{
@@ -292,12 +301,33 @@
 
   <div class="banner" id="offlineBanner">No connection — you'll need signal to ask a question.</div>
 
+  <!-- Face ID set-up -->
+  <section class="signin" id="pkSetup" hidden>
+    <svg class="signin-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>
+    <h1>Make your sign-in safer</h1>
+    <p class="lede" id="pkSetupLede">Set up Face ID on this phone. Next time, you just tap and look. No numbers to type.</p>
+    <button class="btn-primary" id="pkSetupBtn" type="button">Set up Face ID</button>
+    <button class="btn-link" id="pkSetupSkip" type="button">Not now</button>
+    <p class="err" id="pkSetupErr" role="alert"></p>
+    <p class="signin-foot">No Face ID? Your fingerprint or phone passcode works too.<br>Only set this up on your own phone.</p>
+  </section>
+
   <!-- Sign in -->
   <section class="signin" id="signin">
     <svg class="signin-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#star"/></svg>
     <h1>Staff sign in</h1>
     <p class="lede">Sign in once and this stays open on your phone — you won't need to do it again.</p>
 
+    <div id="pkBlock" hidden>
+      <button class="btn-primary btn-pk" id="pkBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1"/><path d="M9.5 15.5c1.4 1.2 3.6 1.2 5 0"/></svg>
+        Sign in with Face ID
+      </button>
+      <p class="pk-hint">Or your fingerprint or phone passcode.</p>
+      <button class="btn-link" id="pkUseForm" type="button">Use surname and payroll number instead</button>
+    </div>
+
+    <div id="formBlock">
     <div class="field">
       <label for="surname">Surname</label>
       <input type="text" id="surname" autocomplete="family-name" autocapitalize="words"
@@ -312,6 +342,8 @@
     </div>
 
     <button class="btn-primary" id="signinBtn">Sign in</button>
+    <button class="btn-link" id="pkShow" type="button" hidden>Already set up Face ID? Sign in with it</button>
+    </div>
     <p class="err" id="signinErr" role="alert"></p>
 
     <p class="signin-foot">
@@ -347,11 +379,13 @@
   </symbol>
 </svg>
 
-<script src="assets/mileage-form.js?v=14" defer></script>
-<script src="assets/gift-form.js?v=14" defer></script>
-<script src="assets/expense-form.js?v=14" defer></script>
-<script src="assets/timesheet-form.js?v=14" defer></script>
-<script src="assets/policies.js?v=14" defer></script>
+<script src="assets/mileage-form.js?v=15" defer></script>
+<script src="assets/gift-form.js?v=15" defer></script>
+<script src="assets/expense-form.js?v=15" defer></script>
+<script src="assets/timesheet-form.js?v=15" defer></script>
+<script src="assets/policies.js?v=15" defer></script>
+<script src="assets/simplewebauthn-browser.min.js?v=15"></script>
+<script src="assets/passkey.js?v=15"></script>
 <script>
 (function(){
   "use strict";
@@ -365,6 +399,10 @@
   var K_TOKEN = "seren_staff_token";
   var K_EXPIRY = "seren_staff_token_expires";
   var K_NAME = "seren_staff_name";
+  var K_PK = "seren_pk_ready";        // this phone has Face ID set up
+  var K_PK_SNOOZE = "seren_pk_snooze"; // "Not now" pressed: don't ask until this time
+  var K_ENROL = "seren_pk_enrol";      // signed in only to set up Face ID
+  var pkOk = false;
   var K_INSTALL = "seren_staff_install_dismissed";
   var K_VISITS = "seren_staff_visits";
 
@@ -412,6 +450,7 @@
     localStorage.removeItem(K_TOKEN);
     localStorage.removeItem(K_EXPIRY);
     localStorage.removeItem(K_NAME);
+    localStorage.removeItem(K_ENROL);
   }
   function call(payload){
     return fetch(FN, {
@@ -544,16 +583,24 @@
   /* ── Screens ───────────────────────────────────────────── */
   function showSignin(msg){
     $("signin").hidden = false;
+    $("pkSetup").hidden = true;
     $("log").hidden = true;
     $("composer").hidden = true;
     $("menuBtn").hidden = true;
     $("hdrSub").textContent = "Pay, policies, HR and wellbeing";
+    pkMode(false);
     if (msg) $("signinErr").textContent = msg;
-    setTimeout(function(){ $("surname").focus(); }, 60);
+    if (window.SerenPasskey) window.SerenPasskey.supported().then(function(ok){
+      pkOk = ok;
+      $("pkShow").hidden = !ok;
+      if (ok && localStorage.getItem(K_PK) === "1") pkMode(true, true);
+    });
+    setTimeout(function(){ if (!$("formBlock").hidden) $("surname").focus(); }, 60);
   }
 
   function showChat(){
     $("signin").hidden = true;
+    $("pkSetup").hidden = true;
     $("log").hidden = false;
     $("composer").hidden = false;
     $("menuBtn").hidden = false;
@@ -567,6 +614,7 @@
     checkExpenseReminder();
     checkMileageReminder();
     checkTimesheetReminder();
+    checkPasskeyNudge();
     localStorage.setItem(K_VISITS, String(parseInt(localStorage.getItem(K_VISITS) || "0", 10) + 1));
     maybeOfferInstall();
   }
@@ -580,13 +628,18 @@
     if (!surname){ err.textContent = "Enter your surname."; surEl.focus(); return; }
     if (!/^\d{2,6}$/.test(pin)) { err.textContent = "Enter your payroll number."; pinEl.focus(); return; }
     btn.disabled = true; btn.textContent = "Checking…";
-    call({ action: "verify_pin", pin: pin, surname: surname }).then(function(res){
+    call({ action: "verify_pin", pin: pin, surname: surname, client: "staff" }).then(function(res){
       if (res.ok){
         localStorage.setItem(K_TOKEN, res.token);
         localStorage.setItem(K_EXPIRY, res.expiresAt);
         localStorage.setItem(K_NAME, (res.staff && res.staff.name) || "");
         pinEl.value = ""; surEl.value = "";
-        showChat();
+        if (res.enrol_only) localStorage.setItem(K_ENROL, "1"); else localStorage.removeItem(K_ENROL);
+        if (res.setup_passkey) offerSetup(!!res.enrol_only); else showChat();
+      } else if (res.code === "PASSKEY"){
+        pinEl.value = "";
+        if (pkOk) pkMode(true);
+        err.textContent = res.error;
       } else {
         err.textContent = res.error || "Surname and payroll number don't match.";
       }
@@ -594,6 +647,108 @@
     }).catch(function(){
       err.textContent = "No connection. Check your signal and try again.";
       btn.disabled = false; btn.textContent = "Sign in";
+    });
+  }
+
+  /* ── Face ID sign-in (assets/passkey.js) ─────────────────── */
+  function pkMode(on, keepErr){
+    $("pkBlock").hidden = !on;
+    $("formBlock").hidden = on;
+    if (!keepErr) $("signinErr").textContent = "";
+  }
+
+  function pkSignin(){
+    var btn = $("pkBtn"), err = $("signinErr");
+    err.textContent = "";
+    btn.disabled = true;
+    window.SerenPasskey.login(call).then(function(res){
+      btn.disabled = false;
+      if (res && res.ok){
+        localStorage.setItem(K_TOKEN, res.token);
+        localStorage.setItem(K_EXPIRY, res.expiresAt);
+        localStorage.setItem(K_NAME, (res.staff && res.staff.name) || "");
+        localStorage.setItem(K_PK, "1");
+        localStorage.removeItem(K_ENROL);
+        showChat();
+      } else if (res && res.code === "PASSKEY_UNKNOWN"){
+        localStorage.removeItem(K_PK);
+        pkMode(false);
+        err.textContent = res.error;
+      } else {
+        err.textContent = (res && res.error) || "That didn't work. Try again.";
+      }
+    }).catch(function(e){
+      btn.disabled = false;
+      err.textContent = e && e.server ? e.message : window.SerenPasskey.friendlyError(e);
+    });
+  }
+
+  function offerSetup(required){
+    var go = function(ok){
+      if (!ok && !required){ showChat(); return; }
+      $("signin").hidden = true; $("log").hidden = true; $("composer").hidden = true; $("menuBtn").hidden = true;
+      $("pkSetup").hidden = false;
+      $("pkSetupErr").textContent = "";
+      $("pkSetupSkip").hidden = required;
+      $("pkSetupBtn").hidden = !ok;
+      $("pkSetupLede").textContent = !ok
+        ? "This browser can't use Face ID. Open seren.wales/staff in Safari or Chrome. If your phone has no screen lock, add a passcode in your phone's settings first."
+        : required
+          ? "Staff sign-in now uses Face ID. Set it up on this phone. It takes a few seconds."
+          : "Set up Face ID on this phone. Next time, you just tap and look. No numbers to type.";
+    };
+    if (!window.SerenPasskey){ go(false); return; }
+    window.SerenPasskey.supported().then(go);
+  }
+
+  function pkSetupNow(){
+    var btn = $("pkSetupBtn"), err = $("pkSetupErr");
+    var expired = function(){ clearSession(); showSignin("That took too long. Sign in again."); };
+    err.textContent = ""; btn.disabled = true; btn.textContent = "Setting up…";
+    window.SerenPasskey.register(call, token()).then(function(res){
+      btn.disabled = false; btn.textContent = "Set up Face ID";
+      if (res && res.ok){
+        if (res.token){ localStorage.setItem(K_TOKEN, res.token); localStorage.setItem(K_EXPIRY, res.expiresAt); }
+        localStorage.setItem(K_PK, "1");
+        localStorage.removeItem(K_ENROL);
+        showChat();
+        bot("Face ID is set up. Next time, just tap Sign in with Face ID.");
+      } else if (res && res.code === "AUTH"){
+        expired();
+      } else {
+        err.textContent = (res && res.error) || "That didn't work. Try again.";
+      }
+    }).catch(function(e){
+      btn.disabled = false; btn.textContent = "Set up Face ID";
+      if (e && e.code === "AUTH"){ expired(); return; }
+      err.textContent = e && e.server ? e.message : window.SerenPasskey.friendlyError(e);
+    });
+  }
+
+  function snoozePk(){ localStorage.setItem(K_PK_SNOOZE, String(Date.now() + 3 * 864e5)); }
+
+  function checkPasskeyNudge(){
+    var t = token();
+    if (!t || !window.SerenPasskey) return;
+    var until = parseInt(localStorage.getItem(K_PK_SNOOZE) || "0", 10);
+    if (until && Date.now() < until) return;
+    window.SerenPasskey.supported().then(function(ok){
+      if (!ok) return;
+      call({ action: "pk_status", token: t }).then(function(res){
+        if (!res || !res.ok || res.has_passkey) return;
+        bot("Make your sign-in safer: set up Face ID on this phone. It takes a few seconds, and then only you can get into your account.");
+        var row = document.createElement("div");
+        row.className = "pk-nudge";
+        var yes = document.createElement("button");
+        yes.type = "button"; yes.className = "chip"; yes.textContent = "Set up Face ID";
+        var no = document.createElement("button");
+        no.type = "button"; no.className = "chip"; no.textContent = "Not now";
+        yes.addEventListener("click", function(){ row.remove(); offerSetup(false); });
+        no.addEventListener("click", function(){ row.remove(); snoozePk(); });
+        row.appendChild(yes); row.appendChild(no);
+        $("log").appendChild(row);
+        scroll();
+      }).catch(function(){});
     });
   }
 
@@ -813,6 +968,11 @@
 
   /* ── Wiring ────────────────────────────────────────────── */
   $("signinBtn").addEventListener("click", signin);
+  $("pkBtn").addEventListener("click", pkSignin);
+  $("pkUseForm").addEventListener("click", function(){ pkMode(false); $("surname").focus(); });
+  $("pkShow").addEventListener("click", function(){ pkMode(true); });
+  $("pkSetupBtn").addEventListener("click", pkSetupNow);
+  $("pkSetupSkip").addEventListener("click", function(){ snoozePk(); showChat(); });
   $("surname").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); $("pin").focus(); } });
   $("pin").addEventListener("keydown", function(e){ if (e.key === "Enter") signin(); });
 
@@ -839,7 +999,7 @@
   net();
 
   /* ── Boot ──────────────────────────────────────────────── */
-  if (token()) showChat(); else showSignin();
+  if (token()){ if (localStorage.getItem(K_ENROL) === "1") offerSetup(true); else showChat(); } else showSignin();
 
 })();
 </script>
