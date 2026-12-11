@@ -114,7 +114,8 @@
     btn.innerHTML = `<span class="chatbot-option-emoji">🔒</span> Staff login`;
     btn.addEventListener("click", (e) => {
       e.preventDefault();
-      enterPinMode();
+      // Staff sign in with Face ID on the staff page, not here.
+      window.location.href = "https://seren.wales/staff";
     });
     opts.appendChild(btn);
   }
